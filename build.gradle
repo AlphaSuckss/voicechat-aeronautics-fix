@@ -1,0 +1,124 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+version = "${mod_version}+neoforge-${minecraft_version}"
+group = 'dev.alphasucks.svcsable'
+base { archivesName = 'voicechat-sable-compat' }
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+// An empty source set: with -Pcompat=none the dev runs use it, so they start without this mod (to see the bug).
+def withCompat = project.findProperty('compat')?.toString() != 'none'
+sourceSets { bare }
+
+repositories {
+    mavenCentral()
+    maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
+    maven { name = 'Henkelmax'; url = 'https://maven.maxhenkel.de/repository/public'; content { includeGroup 'de.maxhenkel.voicechat' } }
+}
+
+neoForge {
+    version = project.neo_version
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+    // Dev server 127.0.0.1:25661 (RCON 25662) and two clients, Tester and Watcher, that join it.
+    runs {
+        client {
+            client()
+            gameDirectory = project.file('run/client')
+            programArguments.addAll('--username', 'Tester', '--quickPlayMultiplayer', '127.0.0.1:25661')
+        }
+        client2 {
+            client()
+            gameDirectory = project.file('run/client2')
+            programArguments.addAll('--username', 'Watcher', '--quickPlayMultiplayer', '127.0.0.1:25661')
+        }
+        server {
+            server()
+            gameDirectory = project.file('run/server')
+            programArgument '--nogui'
+        }
+        configureEach {
+            if (!withCompat) sourceSet = sourceSets.bare
+            logLevel = org.slf4j.event.Level.INFO
+            def window = project.findProperty('window')?.toString()?.split('x')
+            if (window?.length == 2 && it.name.startsWith('client')) programArguments.addAll('--width', window[0], '--height', window[1])
+        }
+    }
+    if (withCompat) {
+        mods { "${mod_id}" { sourceSet(sourceSets.main) } }
+    }
+}
+
+neoForge.addModdingDependenciesTo(sourceSets.bare)
+
+dependencies {
+    compileOnly "de.maxhenkel.voicechat:voicechat-api:${voicechat_api_version}"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}
+
+def testModCoords = [
+        aero  : ["maven.modrinth:create:${create_version}", "maven.modrinth:sable:${sable_version}",
+                 "maven.modrinth:create-aeronautics:${aeronautics_version}", "maven.modrinth:veil:${veil_version}"],
+        svc   : ["maven.modrinth:simple-voice-chat:${voicechat_version}"],
+]
+def serverSideTestMods = ['aero', 'svc'] as Set
+def wanted = (project.findProperty('test_mods')?.toString()?.split(',')?.collect { it.trim() } ?: ['aero', 'svc']) as Set
+configurations {
+    clientTestMods { transitive = false }
+    serverTestMods { transitive = false }
+}
+dependencies {
+    testModCoords.findAll { wanted.contains(it.key) }.each { _, coords -> coords.each { clientTestMods it } }
+    testModCoords.findAll { wanted.contains(it.key) && serverSideTestMods.contains(it.key) }.each { _, coords -> coords.each { serverTestMods it } }
+}
+def testModsTask = { String name, Configuration mods, String dir ->
+    tasks.register(name) {
+        // Not a Sync: Gradle skips a Sync with nothing to copy, which would leave the last run's mods in place.
+        outputs.upToDateWhen { false }
+        doLast {
+            delete fileTree(dir) { include '*.jar' }
+            copy { from mods; into dir }
+        }
+    }
+}
+def copyClient = testModsTask('copyClientTestMods', configurations.clientTestMods, 'run/client/mods')
+def copyClient2 = testModsTask('copyClient2TestMods', configurations.clientTestMods, 'run/client2/mods')
+def copyServer = testModsTask('copyServerTestMods', configurations.serverTestMods, 'run/server/mods')
+tasks.matching { it.name == 'runClient' }.configureEach { dependsOn copyClient }
+tasks.matching { it.name == 'runClient2' }.configureEach { dependsOn copyClient2 }
+tasks.matching { it.name == 'runServer' }.configureEach { dependsOn copyServer }
+
+var modProperties = [
+        mod_id                 : mod_id,
+        mod_name               : mod_name,
+        mod_version            : mod_version,
+        mod_author             : mod_author,
+        mod_license            : mod_license,
+        mod_description        : mod_description,
+        source_url             : source_url,
+        issue_url              : issue_url,
+        minecraft_version_range: minecraft_version_range,
+        neo_version_range      : neo_version_range,
+        loader_version_range   : loader_version_range,
+]
+var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    inputs.properties modProperties
+    expand modProperties
+    from 'src/main/templates'
+    into 'build/generated/sources/modMetadata'
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+jar {
+    from('LICENSE') { rename { "LICENSE_${mod_id}" } }
+}
