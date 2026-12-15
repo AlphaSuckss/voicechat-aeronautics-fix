@@ -1,4 +1,4 @@
-package dev.alphasucks.svcsable;
+package dev.alphasucks.svcaerofix;
 
 import de.maxhenkel.voicechat.api.ForgeVoicechatPlugin;
 import de.maxhenkel.voicechat.api.VoicechatPlugin;
@@ -10,7 +10,7 @@ public final class SableVoicechatPlugin implements VoicechatPlugin {
 
     @Override
     public String getPluginId() {
-        return VoicechatSable.MOD_ID;
+        return VoicechatAeronauticsFix.MOD_ID;
     }
 
     @Override

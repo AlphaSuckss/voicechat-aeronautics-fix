@@ -4,8 +4,8 @@ plugins {
 }
 
 version = "${mod_version}+neoforge-${minecraft_version}"
-group = 'dev.alphasucks.svcsable'
-base { archivesName = 'voicechat-sable-compat' }
+group = 'dev.alphasucks.svcaerofix'
+base { archivesName = 'voicechat-aeronautics-fix' }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
