@@ -26,7 +26,7 @@ Failed to change voice chat port
 java.net.BindException: Address already in use
 ```
 
-Voice chat stays on a random port, and everyone who joins has no voice chat. This is reported in [Sable #1357](https://github.com/ryanhcode/sable/issues/1357) and [Create Aeronautics #1171](https://github.com/Creators-of-Aeronautics/Simulated-Project/issues/1171).
+Voice chat stays on a random port, and everyone who joins has no voice chat.
 
 ## What this mod does
 
