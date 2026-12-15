@@ -1,8 +1,11 @@
 # Simple Voice Chat x Aeronautics Fix
 
-Lets [Simple Voice Chat](https://modrinth.com/mod/simple-voice-chat) run on the same port as your Minecraft server when [Create Aeronautics](https://modrinth.com/mod/create-aeronautics) is installed, or anything else built on [Sable](https://modrinth.com/mod/sable).
+Lets [Simple Voice Chat](https://modrinth.com/mod/simple-voice-chat) run on the same port as your Minecraft server when [Create Aeronautics](https://modrinth.com/mod/create-aeronautics) is installed, or anything else built on [Sable](https://modrinth.com/mod/sable). That fixes two bugs:
 
-## The problem
+- Servers that give you one port crash at startup.
+- Friends who join a world opened to LAN, or hosted with Essential, get no voice chat.
+
+## Dedicated servers
 
 Many server hosts give you only one port. The usual fix is to set voice chat to use the Minecraft port (`port=-1` in `config/voicechat/voicechat-server.properties`).
 
@@ -13,6 +16,17 @@ Failed to run voice chat at UDP port 25565, make sure no other application is ru
 java.net.BindException: Address already in use
 Shutting down server
 ```
+
+## Worlds opened to LAN, and Essential world hosting
+
+When you open a world to LAN, voice chat moves to the LAN port. Essential's world hosting sends your friends' voice chat to that same port. Sable is already on that port, so the move fails:
+
+```
+Failed to change voice chat port
+java.net.BindException: Address already in use
+```
+
+Voice chat stays on a random port, and everyone who joins has no voice chat. This is reported in [Sable #1357](https://github.com/ryanhcode/sable/issues/1357) and [Create Aeronautics #1171](https://github.com/Creators-of-Aeronautics/Simulated-Project/issues/1171).
 
 ## What this mod does
 
@@ -26,11 +40,12 @@ On any other port, or without Sable, voice chat gets its own socket as usual, so
 - Simple Voice Chat 2.5.0 or newer
 - Sable (comes with Create Aeronautics)
 
-Server-side only. Players don't need it.
+Install it where the world runs: on a dedicated server, or in the game of the player who opens the world to LAN or hosts it with Essential. Players who join don't need it.
 
 ## Not covered
 
-Voice chat on worlds hosted through LAN tunnels such as Essential or e4mc is a different problem, and this mod doesn't change it.
+- **e4mc** doesn't carry voice chat at all, with or without Sable. That needs a bridge mod for e4mc.
+- **Plasmo Voice** and other voice mods are not covered.
 
 ## Building
 

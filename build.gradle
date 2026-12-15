@@ -19,6 +19,10 @@ repositories {
     maven { name = 'Henkelmax'; url = 'https://maven.maxhenkel.de/repository/public'; content { includeGroup 'de.maxhenkel.voicechat' } }
 }
 
+// -Pworld=<save> starts Tester in that singleplayer world (to open it to LAN); -Pjoin=host:port points Watcher elsewhere.
+def quickPlay = project.findProperty('world') ? ['--quickPlaySingleplayer', project.findProperty('world').toString()]
+        : ['--quickPlayMultiplayer', project.findProperty('join')?.toString() ?: '127.0.0.1:25661']
+
 neoForge {
     version = project.neo_version
     parchment {
@@ -30,12 +34,12 @@ neoForge {
         client {
             client()
             gameDirectory = project.file('run/client')
-            programArguments.addAll('--username', 'Tester', '--quickPlayMultiplayer', '127.0.0.1:25661')
+            programArguments.addAll(['--username', 'Tester'] + quickPlay)
         }
         client2 {
             client()
             gameDirectory = project.file('run/client2')
-            programArguments.addAll('--username', 'Watcher', '--quickPlayMultiplayer', '127.0.0.1:25661')
+            programArguments.addAll('--username', 'Watcher', '--quickPlayMultiplayer', project.findProperty('join')?.toString() ?: '127.0.0.1:25661')
         }
         server {
             server()
