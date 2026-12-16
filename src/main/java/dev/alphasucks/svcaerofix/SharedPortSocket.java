@@ -37,23 +37,11 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
-/**
- * A voice chat socket that can share the Minecraft server's UDP port with Sable.
- * <p>
- * Sable binds a UDP channel on the Minecraft server's port. When voice chat is set to use that port too
- * ({@code port=-1}, which hosts that give you one port need), its own socket cannot bind and voice chat stops the
- * whole server. If such a channel is bound on the port voice chat asks for, this socket rides on it: datagrams that
- * start with voice chat's magic byte go to voice chat, everything else goes on to Sable as before (Sable's start with
- * a packet id from 0 to 5). On any other port, or without Sable, it is a plain UDP socket like voice chat's own.
- */
 public final class SharedPortSocket implements VoicechatSocket {
     private static final Logger LOGGER = LogUtils.getLogger();
-    /** Every voice chat packet starts with this byte. */
     private static final byte VOICECHAT_MAGIC_BYTE = (byte) 0xFF;
     private static final String HANDLER_NAME = VoicechatAeronauticsFix.MOD_ID + ":voicechat";
-    /** Same as voice chat's own socket: no voice chat packet is bigger. */
     private static final int MAX_PACKET_SIZE = 4096;
-    /** About 4 seconds of audio for 20 talking players; past that, packets are late enough to be useless. */
     private static final int QUEUE_SIZE = 4096;
     private static final long DROP_WARNING_INTERVAL_MS = 60_000;
 
@@ -66,7 +54,6 @@ public final class SharedPortSocket implements VoicechatSocket {
     private volatile VoicePacketHandler handler;
     @Nullable
     private volatile DatagramSocket ownSocket;
-    /** Only voice chat's server thread reads, so one buffer is enough. */
     private final byte[] readBuffer = new byte[MAX_PACKET_SIZE];
     private volatile boolean closed = true;
 
@@ -78,7 +65,6 @@ public final class SharedPortSocket implements VoicechatSocket {
         final Channel channel = findDatagramChannel(port);
         if (channel != null) {
             final VoicePacketHandler newHandler = new VoicePacketHandler();
-            // Pipeline changes run on the channel's own thread, in order, after any removal a previous socket queued.
             channel.eventLoop().submit(() -> addHandler(channel.pipeline(), newHandler)).get(10, TimeUnit.SECONDS);
             this.sharedChannel = channel;
             this.handler = newHandler;
@@ -91,7 +77,6 @@ public final class SharedPortSocket implements VoicechatSocket {
     }
 
     private static void addHandler(final ChannelPipeline pipeline, final VoicePacketHandler handler) {
-        // A handler left over from an earlier voice chat server on this channel would take its packets.
         final List<ChannelHandler> stale = new ArrayList<>();
         for (final Map.Entry<String, ChannelHandler> entry : pipeline) {
             if (entry.getValue() instanceof VoicePacketHandler) {
@@ -102,9 +87,6 @@ public final class SharedPortSocket implements VoicechatSocket {
         pipeline.addFirst(HANDLER_NAME, handler);
     }
 
-    /**
-     * Finds a UDP channel the Minecraft server already bound on this port (Sable's). Null when there is none.
-     */
     @Nullable
     private static Channel findDatagramChannel(final int port) {
         if (port <= 0) {
@@ -157,15 +139,12 @@ public final class SharedPortSocket implements VoicechatSocket {
             final long timestamp = System.currentTimeMillis();
             return new Packet(Arrays.copyOf(packet.getData(), packet.getLength()), timestamp, packet.getSocketAddress());
         }
-        // Voice chat calls this in a loop until the socket is closed: wait for the next packet, waking up now and
-        // then so a close is noticed.
         while (!this.isClosed()) {
             final RawUdpPacket packet = this.received.poll(250, TimeUnit.MILLISECONDS);
             if (packet != null) {
                 return packet;
             }
         }
-        // Voice chat stays quiet about this exception: it means the socket was closed.
         throw new SocketException("Socket closed", new AsynchronousCloseException());
     }
 
@@ -182,7 +161,6 @@ public final class SharedPortSocket implements VoicechatSocket {
         final VoicePacketHandler current = this.handler;
         final ChannelHandlerContext context = current == null ? null : current.context;
         if (context != null && address instanceof final InetSocketAddress recipient) {
-            // Written from this handler's place at the head of the pipeline, so Sable's encoders never see it.
             context.writeAndFlush(new DatagramPacket(Unpooled.wrappedBuffer(data), recipient), context.voidPromise());
         }
     }
@@ -208,10 +186,8 @@ public final class SharedPortSocket implements VoicechatSocket {
             try {
                 socket.close();
             } catch (final Throwable ignored) {
-                // Some JDKs throw an Error when closing a datagram socket.
             }
         }
-        // Only take this mod's handler out; the channel is Sable's and stays open.
         final Channel channel = this.sharedChannel;
         final VoicePacketHandler current = this.handler;
         if (channel != null && current != null && channel.isOpen()) {
@@ -229,7 +205,6 @@ public final class SharedPortSocket implements VoicechatSocket {
         if (this.closed) {
             return true;
         }
-        // Sable's channel closes when the server stops.
         final Channel channel = this.sharedChannel;
         return channel != null && !channel.isOpen();
     }
@@ -265,7 +240,6 @@ public final class SharedPortSocket implements VoicechatSocket {
                     try {
                         if (content.readableBytes() <= MAX_PACKET_SIZE && !SharedPortSocket.this.closed) {
                             final RawUdpPacket packet = new Packet(ByteBufUtil.getBytes(content), System.currentTimeMillis(), datagram.sender());
-                            // Live audio: when voice chat falls far behind, drop packets instead of piling them up.
                             if (!SharedPortSocket.this.received.offer(packet)) {
                                 SharedPortSocket.this.onDropped();
                             }

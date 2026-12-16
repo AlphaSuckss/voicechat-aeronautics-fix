@@ -10,7 +10,6 @@ displayName="${mod_name}"
 authors="${mod_author}"
 displayURL="${source_url}"
 description='''${mod_description}'''
-# Server-side only: players do not need it.
 displayTest="IGNORE_ALL_VERSION"
 
 [[mixins]]

@@ -19,7 +19,6 @@ public final class SableVoicechatPlugin implements VoicechatPlugin {
     }
 
     private void onServerStarting(final VoicechatServerStartingEvent event) {
-        // Another plugin that brings its own socket (a proxy, for example) knows better: leave it alone.
         if (event.getSocketImplementation() == null) {
             event.setSocketImplementation(new SharedPortSocket());
         }

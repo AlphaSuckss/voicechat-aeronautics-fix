@@ -9,7 +9,6 @@ base { archivesName = 'voicechat-aeronautics-fix' }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
-// An empty source set: with -Pcompat=none the dev runs use it, so they start without this mod (to see the bug).
 def withCompat = project.findProperty('compat')?.toString() != 'none'
 sourceSets { bare }
 
@@ -19,7 +18,6 @@ repositories {
     maven { name = 'Henkelmax'; url = 'https://maven.maxhenkel.de/repository/public'; content { includeGroup 'de.maxhenkel.voicechat' } }
 }
 
-// -Pworld=<save> starts Tester in that singleplayer world (to open it to LAN); -Pjoin=host:port points Watcher elsewhere.
 def quickPlay = project.findProperty('world') ? ['--quickPlaySingleplayer', project.findProperty('world').toString()]
         : ['--quickPlayMultiplayer', project.findProperty('join')?.toString() ?: '127.0.0.1:25661']
 
@@ -29,7 +27,6 @@ neoForge {
         mappingsVersion = project.parchment_mappings_version
         minecraftVersion = project.parchment_minecraft_version
     }
-    // Dev server 127.0.0.1:25661 (RCON 25662) and two clients, Tester and Watcher, that join it.
     runs {
         client {
             client()
@@ -86,7 +83,6 @@ dependencies {
 }
 def testModsTask = { String name, Configuration mods, String dir ->
     tasks.register(name) {
-        // Not a Sync: Gradle skips a Sync with nothing to copy, which would leave the last run's mods in place.
         outputs.upToDateWhen { false }
         doLast {
             delete fileTree(dir) { include '*.jar' }
